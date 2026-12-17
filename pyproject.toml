@@ -1,38 +1,55 @@
-[tool.poetry]
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
 name = "pyelectroluxgroup"
-version = "0.2.7"
-description = "This is a Python client for the Electrolux Group API. It is a simple wrapper around the API."
-authors = ["Johan Nenzén <johan.nanzen@gmail.com>"]
+version = "0.3.0"
+description = "Python client for the Electrolux Group API."
 readme = "README.md"
-repository = "https://github.com/JohNan/pyelectroluxgroup"
-packages = [
-    { include = "pyelectroluxgroup", from = "src" },
+license = { file = "LICENSE" }
+authors = [{ name = "Johan Nenzén", email = "johan.nanzen@gmail.com" }]
+requires-python = ">=3.10"
+dependencies = [
+    "aiohttp>=3.9.5",
+    "pyjwt>=2.8.0",
 ]
 
-[tool.poetry.dependencies]
-python = ">=3.10"
-aiohttp = "^3.9.5"
-pyjwt = "^2.8.0"
-aiohttp-sse-client = "^0.2.1"
+[project.optional-dependencies]
+cli = ["certifi>=2025.1.31"]
 
-[tool.poetry.group.dev.dependencies]
-certifi = "2024.7.4"
-pytest = "^7.4"
-pytest-sugar = "*"
-pytest-cov = "*"
-pytest-asyncio = "^0.23.8"
-aioresponses = "^0.7.2"
-black = "*"
-mypy = "*"
-ruff = "*"
-isort = "*"
-tox = "*"
-tox-gh-actions = "^3.2.0"
-pre-commit = "^3.8.0"
+[project.urls]
+Repository = "https://github.com/JohNan/pyelectroluxgroup"
 
-[tool.poetry.extras]
-cli = ["certifi"]
+[dependency-groups]
+dev = [
+    "certifi>=2025.1.31",
+    "mypy>=1.15.0",
+    "pytest>=8.3.0",
+    "pytest-asyncio>=0.25.0",
+    "pytest-cov>=6.0.0",
+    "ruff>=0.9.0",
+]
 
-[build-system]
-requires = ["poetry-core"]
-build-backend = "poetry.core.masonry.api"
+[tool.hatch.build.targets.wheel]
+packages = ["src/pyelectroluxgroup"]
+
+[tool.ruff]
+target-version = "py310"
+line-length = 88
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B"]
+ignore = ["E501"]
+
+[tool.mypy]
+python_version = "3.10"
+mypy_path = "src"
+packages = ["pyelectroluxgroup"]
+warn_unused_ignores = true
+check_untyped_defs = true
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]

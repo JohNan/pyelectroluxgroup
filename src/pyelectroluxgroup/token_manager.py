@@ -11,7 +11,7 @@ class TokenManager(ABC):
     """Token manager class."""
 
     @abstractmethod
-    def __init__(self, access_token: str, refresh_token: str, api_key: str):
+    def __init__(self, access_token: str, refresh_token: str, api_key: str) -> None:
         """Initialize the token manager."""
         self._api_key: str | None = None
         self._refresh_token = ""
@@ -34,12 +34,18 @@ class TokenManager(ABC):
         return self._api_key
 
     @abstractmethod
-    def update(self, access_token: str, refresh_token: str, api_key: str | None = None):
+    def update(
+        self, access_token: str, refresh_token: str, api_key: str | None = None
+    ) -> None:
         """Update the tokens."""
-        self._access_token = access_token
-        self._refresh_token = refresh_token
+        self._access_token = (
+            access_token.strip() if isinstance(access_token, str) else access_token
+        )
+        self._refresh_token = (
+            refresh_token.strip() if isinstance(refresh_token, str) else refresh_token
+        )
         if api_key is not None:
-            self._api_key = api_key
+            self._api_key = api_key.strip() if isinstance(api_key, str) else api_key
 
     def ensure_credentials(self) -> bool:
         """Check if the token manager has credentials."""
@@ -55,7 +61,7 @@ class TokenManager(ABC):
         return True
 
     def is_token_valid(self) -> bool:
-        """Check token validity"""
+        """Check token validity."""
         try:
             payload = jwt.decode(self.access_token, options={"verify_signature": False})
             minutes_until_expiry = (
@@ -69,6 +75,6 @@ class TokenManager(ABC):
                 )
                 return False
             return True
-        except jwt.ExpiredSignatureError as e:
+        except (jwt.PyJWTError, KeyError, TypeError, ValueError) as e:
             _LOGGER.error("Access Token is invalid - %s", e)
             return False

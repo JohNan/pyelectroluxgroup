@@ -100,13 +100,13 @@ async def main():
                     filter(lambda x: x.id == args.appliance_id, appliances)
                 )
 
-                maps = await appliance.async_get_interactive_maps()
+                interactive_maps = await appliance.async_get_interactive_maps()
 
-                for map in maps:
-                    print(f"Map ID: {map.id}")
-                    print(f"Map name: {map.name}")
+                for imap in interactive_maps:
+                    print(f"Map ID: {imap.id}")
+                    print(f"Map name: {imap.name}")
                     print("Zones:")
-                    for zone in map.zones:
+                    for zone in imap.zones:
                         print(f"  - Zone ID: {zone.id}")
                         print(f"    Name: {zone.name}")
                         print(f"    Type: {zone.type}")
@@ -121,13 +121,13 @@ async def main():
                     filter(lambda x: x.id == args.appliance_id, appliances)
                 )
 
-                maps = await appliance.async_get_memory_maps()
+                memory_maps = await appliance.async_get_memory_maps()
 
-                for map in maps:
-                    print(f"Map ID: {map.id}")
-                    print(f"Map name: {map.name}")
+                for mmap in memory_maps:
+                    print(f"Map ID: {mmap.id}")
+                    print(f"Map name: {mmap.name}")
                     print("Zones:")
-                    for room in map.rooms:
+                    for room in mmap.rooms:
                         print(f"  - Room ID: {room.id}")
                         print(f"    Name: {room.name}")
 

@@ -4,25 +4,37 @@ This documentation provides an overview of how to interact with the Electrolux G
 
 ## Initializing the Client
 
-First, create an authenticated `ElectroluxHubAPI` instance:
+`TokenManager` is an abstract base class. Subclass it to provide token persistence (or use the built-in `TokenManagerFileSystem`), then create an authenticated `ElectroluxHubAPI` instance:
 
 ```python
 import aiohttp
-from pyelectroluxgroup.api import ElectroluxHubAPI
-from pyelectroluxgroup.token_manager import TokenManager
+from pyelectroluxgroup import ElectroluxHubAPI, TokenManager
 
-# Use your own logic to persist or provide tokens
-token_manager = TokenManager(
+
+class MyTokenManager(TokenManager):
+    """Concrete TokenManager storing tokens in memory."""
+
+    def __init__(self, access_token: str, refresh_token: str, api_key: str) -> None:
+        super().__init__(access_token, refresh_token, api_key)
+
+    def update(
+        self, access_token: str, refresh_token: str, api_key: str | None = None
+    ) -> None:
+        super().update(access_token, refresh_token, api_key)
+        # Persist updated tokens here if needed
+
+
+token_manager = MyTokenManager(
     access_token="<your_access_token>",
     refresh_token="<your_refresh_token>",
-    api_key="<your_api_key>"
+    api_key="<your_api_key>",
 )
 
-async def main():
+
+async def main() -> None:
     async with aiohttp.ClientSession() as session:
         api = ElectroluxHubAPI(session, token_manager)
-
-        # Do something with the api here
+        # Use the api instance here
 ```
 
 ## Standard API (Polling)
@@ -60,22 +72,31 @@ You can also fetch the livestream configurations to see what properties are supp
 ```python
 livestream_configs = await api.async_get_livestream_configurations()
 print(f"Livestream URL: {livestream_configs['url']}")
-for appliance in livestream_configs['appliances']:
-    print(f"Appliance {appliance['applianceId']} supports properties: {appliance['properties']}")
+for appliance in livestream_configs.get("appliances", []):
+    print(
+        f"Appliance {appliance['applianceId']} supports properties: "
+        f"{appliance['properties']}"
+    )
 ```
 
-The `watch_appliances` method handles the underlying Server-Sent Events (SSE) connection automatically. It also includes built-in retry logic: if the connection drops or the token expires, it will sleep briefly, refresh the token if needed, and attempt to reconnect.
+The `watch_appliances` method opens a direct `aiohttp` Server-Sent Events (SSE) stream and handles reconnection automatically.
 
-### Using the Live Stream
+### Using the Live Stream and Connection State Callback
+
+You can pass an optional `on_state_change` callback to `watch_appliances` to be notified when the live stream transitions between connected (`True`) and disconnected (`False`):
 
 ```python
 import asyncio
 
-async def listen_for_changes(api: ElectroluxHubAPI):
+
+def handle_state_change(connected: bool) -> None:
+    print(f"Live stream connected: {connected}")
+
+
+async def listen_for_changes(api: ElectroluxHubAPI) -> None:
     print("Connecting to live stream...")
 
-    # This async generator will run indefinitely and yield events as they occur
-    async for event in api.watch_appliances():
+    async for event in api.watch_appliances(on_state_change=handle_state_change):
         # Event looks like: {"applianceId": "123", "property": "Fanspeed", "value": 3}
         appliance_id = event.get("applianceId")
         property_name = event.get("property")
@@ -83,19 +104,21 @@ async def listen_for_changes(api: ElectroluxHubAPI):
 
         print(f"[{appliance_id}] {property_name} changed to {value}")
 
-async def main():
+
+async def main() -> None:
     async with aiohttp.ClientSession() as session:
         api = ElectroluxHubAPI(session, token_manager)
-
-        # Run the listener as a background task
         listener_task = asyncio.create_task(listen_for_changes(api))
-
-        # Keep the application running or await the task (it runs indefinitely)
         await listener_task
 ```
 
-### Note on Reconnection
+### Reconnection and Status-Aware Backoff
 
-The `watch_appliances()` method wraps the EventSource listener in an infinite loop (`while True`). If an expected error occurs (such as an auth failure or a dropped connection), it catches the exception, logs a warning/error, waits 5 seconds, and then tries to connect again using a fresh token.
+`watch_appliances()` caches the livestream configuration URL for up to 1 hour and applies status-aware backoff with ±20% jitter:
 
-If you are integrating this into a larger system (like Home Assistant), you can simply consume the async generator and trust that the client will attempt to keep the stream alive.
+- **Healthy EOF recycle**: Clean server-side stream closures after receiving events or staying connected for at least 60 seconds reconnect without triggering `on_state_change(False)` unless the reconnect attempt itself fails.
+- **401 / 403 Unauthorized**: Triggers a token refresh (subject to a 300-second cooldown) and retries after 5 seconds; repeated auth failures or cooldown hits back off from 60 seconds up to 1800 seconds.
+- **429 Rate Limited**: Respects numeric `Retry-After` headers (clamped to 60–3600 seconds) and backs off from 60 seconds up to 1800 seconds.
+- **4xx Client Errors (`400`, `404`, `405`, `406`, `410`, `422`)**: Invalidates cached livestream URLs on `400`/`404`/`410`, logs deduplicated warnings, and steps backoff through `60s -> 300s -> 900s -> 3600s`.
+- **5xx / Network / Timeout**: Reuses the cached livestream URL and backs off exponentially from 5 seconds up to 300 seconds.
+- **`asyncio.CancelledError`**: Propagates immediately without sleeping.

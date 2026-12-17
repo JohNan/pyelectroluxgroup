@@ -1,54 +1,78 @@
-# Work in progress
+# pyelectroluxgroup
 
-## Electrolux Group API Client
-This is a Python client for the Electrolux Group API. It is a simple wrapper around the API, which allows you to interact with the API in a more Pythonic way.
+Python client for the Electrolux Group API.
 
-### Installation
-Use `poetry install --extras cli` to install dependencies for CLI and the library itself.
+## Installation
 
-### Documentation
+Install the library with `pip` or `uv`:
+
+```bash
+pip install pyelectroluxgroup
+# Or with CLI dependencies:
+pip install "pyelectroluxgroup[cli]"
+```
+
+For local development with `uv`:
+
+```bash
+uv sync --extra cli
+```
+
+## Documentation
+
 See the [API Usage Guide](docs/api_usage.md) for information on how to interact with the API, fetch appliances, and consume the Server-Sent Events (SSE) live stream.
 
-### Usage
+## CLI Usage
+
 ```bash
-usage: cli.py [-h] -k API_KEY -t ACCESS_TOKEN -r REFRESH_TOKEN {list,command} ...
+usage: cli.py [-h] {login,list,interactive_maps,memory_maps,command} ...
 
 positional arguments:
-  {login,list,command}
+  {login,list,interactive_maps,memory_maps,command}
 
 options:
-  -h, --help        show this help message and exit
+  -h, --help            show this help message and exit
 ```
 
-#### Authentication
-Before being able to use the CLI, you'll need to provide access token, refresh token and API key.
-All of these can be obtained using the [developer dashboard](https://developer.electrolux.one/dashboard).
+### Authentication
 
-To store credentials locally, use the `login` command:
-```
-poetry run python3 src/cli.py login -k $API_KEY -t $ACCESS_TOKEN -r $REFRESH_TOKEN
-```
+Before using the CLI, obtain your access token, refresh token, and API key from the [Electrolux Developer Dashboard](https://developer.electrolux.one/dashboard).
 
-#### Listing devices
-To list all devices, use the `list` command:
-```
-poetry run python3 src/cli.py list
+Store credentials locally (`~/.cache/pyelectroluxgroup/credentials` with `0600` permissions) using `login`:
+
+```bash
+uv run python src/cli.py login -k "$API_KEY" -t "$ACCESS_TOKEN" -r "$REFRESH_TOKEN"
 ```
 
-#### Sending commands
-Commands to be sent must be proper JSON.
-You can use the `list` command described above to find appliance IDs and commands that will be accepted by the appliance.
+### Listing Devices
 
-For example, to change the fan speed for an air purifier you can use the following commands:
-```
-poetry run python3 src/cli.py command -d $APPLIANCE_ID -c '{"Workmode": "Manual"}'
-poetry run python3 src/cli.py command -d $APPLIANCE_ID -c '{"Fanspeed": 3}'
+List all appliances along with their info and current reported state:
+
+```bash
+uv run python src/cli.py list
 ```
 
-and to switch it to automatic mode you can use
-```
-poetry run python3 src/cli.py command -d $APPLIANCE_ID -c '{"Workmode": "Auto"}'
+### Listing Maps
+
+Fetch interactive maps (Pure i8 / i9 RVCs) or memory maps (700 series RVCs) for a specific appliance:
+
+```bash
+uv run python src/cli.py interactive_maps -d "$APPLIANCE_ID"
+uv run python src/cli.py memory_maps -d "$APPLIANCE_ID"
 ```
 
-### Disclaimer
+### Sending Commands
+
+Commands must be valid JSON. Use `list` to inspect appliance IDs and supported capabilities.
+
+For example, to control an air purifier:
+
+```bash
+uv run python src/cli.py command -d "$APPLIANCE_ID" -c '{"Workmode": "Manual"}'
+uv run python src/cli.py command -d "$APPLIANCE_ID" -c '{"Fanspeed": 3}'
+uv run python src/cli.py command -d "$APPLIANCE_ID" -c '{"Workmode": "Auto"}'
+```
+
+## Disclaimer
+
 This client is not officially supported by Electrolux Group. It is a community project, and it is not guaranteed to be up-to-date with the latest changes in the API.

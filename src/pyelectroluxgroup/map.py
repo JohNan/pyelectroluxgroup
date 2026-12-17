@@ -1,10 +1,10 @@
-from typing import Any, Dict
+from typing import Any
 
 
 class Area:
     """Class representing a zone in an interactive map."""
 
-    def __init__(self, data: Dict[str, Any]):
+    def __init__(self, data: dict[str, Any]) -> None:
         """Initialize the zone with data."""
         self.data = data
 
@@ -22,7 +22,7 @@ class Area:
 class Zone(Area):
     """Class representing a zone in an interactive map."""
 
-    def __init__(self, data: Dict[str, Any]):
+    def __init__(self, data: dict[str, Any]) -> None:
         """Initialize the zone with data."""
         super().__init__(data)
 
@@ -32,15 +32,15 @@ class Zone(Area):
         return self.data["zoneType"]
 
     @property
-    def power_mode(self) -> str:
+    def power_mode(self) -> str | int | None:
         """Return the power mode of the zone."""
-        return self.data["powerMode"]
+        return self.data.get("powerMode")
 
 
 class Room(Area):
     """Class representing a room in a memory map."""
 
-    def __init__(self, data: Dict[str, Any]):
+    def __init__(self, data: dict[str, Any]) -> None:
         """Initialize the room with data."""
         super().__init__(data)
 
@@ -48,7 +48,7 @@ class Room(Area):
 class Map:
     """Base class for maps for RVCs."""
 
-    def __init__(self, data: Dict[str, Any]):
+    def __init__(self, data: dict[str, Any]) -> None:
         """Initialize the map with data."""
         self.data = data
 
@@ -58,9 +58,9 @@ class Map:
         return self.data["id"]
 
     @property
-    def name(self) -> str:
+    def name(self) -> str | None:
         """Return the map name."""
-        return self.data["name"]
+        return self.data.get("name")
 
     @property
     def areas(self) -> list[Area]:
@@ -70,10 +70,10 @@ class Map:
 class InteractiveMap(Map):
     """Class for interactive maps, used in Pure i8 and i9 RVCs."""
 
-    def __init__(self, data: Dict[str, Any]):
+    def __init__(self, data: dict[str, Any]) -> None:
         """Initialize the interactive map with data."""
         super().__init__(data)
-        self.zones: list[Area] = [Zone(zone) for zone in data.get("zones") or []]
+        self.zones: list[Zone] = [Zone(zone) for zone in data.get("zones") or []]
 
     @property
     def areas(self) -> list[Area]:
@@ -83,10 +83,10 @@ class InteractiveMap(Map):
 class MemoryMap(Map):
     """Class for memory maps, used in 700 series RVCs."""
 
-    def __init__(self, data: Dict[str, Any]):
+    def __init__(self, data: dict[str, Any]) -> None:
         """Initialize the memory map with data."""
         super().__init__(data)
-        self.rooms: list[Area] = [Room(room) for room in data.get("rooms") or []]
+        self.rooms: list[Room] = [Room(room) for room in data.get("rooms") or []]
 
     @property
     def areas(self) -> list[Area]:

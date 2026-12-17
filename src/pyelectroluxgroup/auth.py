@@ -1,9 +1,12 @@
 import logging
-from typing import Callable
+from collections.abc import Callable
+from typing import Any
 
-from aiohttp import ClientResponse, ClientSession
+from aiohttp import ClientResponse, ClientSession, ClientTimeout
 
 _LOGGER = logging.getLogger(__name__)
+
+DEFAULT_REQUEST_TIMEOUT = ClientTimeout(total=30)
 
 
 class Auth:
@@ -14,8 +17,8 @@ class Auth:
         session: ClientSession,
         host: str,
         api_key: str | None,
-        async_get_access_token: Callable,
-    ):
+        async_get_access_token: Callable[..., Any],
+    ) -> None:
         """Initialize the auth."""
         self.session = session
         self.host = host
@@ -24,7 +27,7 @@ class Auth:
 
     async def get_headers(self) -> dict[str, str]:
         """Get the authentication headers."""
-        headers = {}
+        headers: dict[str, str] = {}
         if self.api_key:
             headers["x-api-key"] = self.api_key
 
@@ -33,14 +36,15 @@ class Auth:
             headers["authorization"] = f"Bearer {access_token}"
         except Exception as e:
             _LOGGER.error(f"Failed to get access token: {e}")
-            raise e
+            raise
 
         return headers
 
-    async def request(self, method: str, path: str, **kwargs) -> ClientResponse:
+    async def request(self, method: str, path: str, **kwargs: Any) -> ClientResponse:
         """Make a request."""
         json = kwargs.get("json", None)
         headers = kwargs.get("headers")
+        timeout = kwargs.get("timeout", DEFAULT_REQUEST_TIMEOUT)
 
         if headers is None:
             headers = {}
@@ -52,5 +56,9 @@ class Auth:
             headers.update(auth_headers)
 
         return await self.session.request(
-            method, f"{self.host}/{path}", headers=headers, json=json
+            method,
+            f"{self.host}/{path}",
+            headers=headers,
+            json=json,
+            timeout=timeout,
         )
